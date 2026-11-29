@@ -11,8 +11,8 @@
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="I.M HOTEL home">
-        <span class="brand-mark">M</span>
-        <span><strong>I.M HOTEL</strong><small>HOTEL & KITCHEN</small></span>
+        <span class="brand-mark" data-hotel-initials>IM</span>
+        <span><strong data-hotel-name>I.M HOTEL</strong><small>HOTEL & KITCHEN</small></span>
       </a>
       <p class="side-label">WORKSPACE</p>
       <nav class="main-nav" aria-label="Main navigation">
@@ -23,23 +23,24 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="open-status"><span class="live-dot"></span><span><b>Restaurant is open</b><small>Today · 9:00 AM – 11:00 PM</small></span></div>
-        <div class="profile"><div class="avatar">IM</div><span><b>I.M HOTEL</b><small id="staff-role-label">Staff access</small></span><button id="staff-auth-button" class="staff-auth-button">Login</button></div>
+        <div class="profile"><div class="avatar" data-hotel-initials>IM</div><span><b data-hotel-name>I.M HOTEL</b><small id="staff-role-label">Staff access</small></span><button id="staff-auth-button" class="staff-auth-button">Login</button></div>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark">I</span><strong>I.M HOTEL</strong></div>
-        <div class="breadcrumbs">I.M HOTEL <span>/</span> <b id="page-crumb">Customer menu</b></div>
+        <div class="mobile-brand"><span class="brand-mark" data-hotel-initials>IM</span><strong data-hotel-name>I.M HOTEL</strong></div>
+        <div class="breadcrumbs"><span data-hotel-name>I.M HOTEL</span> <span>/</span> <b id="page-crumb">Customer menu</b></div>
         <div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button" aria-label="Notifications">♧<i></i></button><div class="avatar small-avatar">IM</div></div>
       </header>
       <div id="backend-status" class="backend-status" hidden>Online ordering is temporarily unavailable. Please contact hotel staff.</div>
 
       <section id="customer-view" class="view active-view">
         <div class="welcome-row">
-          <div><p class="eyebrow">WELCOME TO I.M HOTEL</p><h1>Good food, <em>good mood.</em></h1><p class="subheading">Freshly prepared, just the way you like it.</p></div>
+          <div><p class="eyebrow">WELCOME TO <span data-hotel-name>I.M HOTEL</span></p><h1>Good food, <em>good mood.</em></h1><p class="subheading">Freshly prepared, just the way you like it.</p></div>
           <div class="table-chip"><span class="table-icon">▦</span><span><small>YOUR TABLE</small><strong id="table-label">Table 04</strong></span><button id="table-link-button" title="Copy this table's menu link">↗</button></div>
         </div>
+        <div id="customer-order-status" class="customer-order-status" hidden role="status" aria-live="polite"></div>
         <div class="hero-banner">
           <div class="hero-copy"><span class="hero-tag">TODAY'S SPECIAL</span><h2>A little spice,<br>a lot of <em>love.</em></h2><p>Enjoy our chef's special Butter Chicken Thali.</p><button class="button button-light" id="special-button">Order today's special <span>→</span></button></div>
           <div class="hero-art" aria-hidden="true"><div class="plate"><div class="plate-food">🍛</div><span class="leaf leaf-one">✦</span><span class="leaf leaf-two">✦</span></div><div class="hero-spark spark-one">✳</div><div class="hero-spark spark-two">✦</div></div>
@@ -82,8 +83,9 @@
       </section>
 
       <section id="admin-view" class="view">
-        <div class="page-heading"><div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Owner dashboard</h1><p class="subheading">Welcome back to I.M HOTEL.</p></div><div class="admin-actions"><button id="add-dish-button" class="button button-primary">＋ Add new dish</button><button id="export-orders" class="button button-outline">↓ Export orders</button></div></div>
+        <div class="page-heading"><div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Owner dashboard</h1><p class="subheading">Welcome back to <span data-hotel-name>I.M HOTEL</span>.</p></div><div class="admin-actions"><button id="add-dish-button" class="button button-primary">＋ Add new dish</button><button id="export-orders" class="button button-outline">↓ Export orders</button></div></div>
         <div class="stats-row"><div class="stat-card featured-stat"><small>TOTAL REVENUE</small><strong id="admin-revenue">₹0</strong><span class="positive">↑ From today's orders</span><div class="stat-icon">₹</div></div><div class="stat-card"><small>TOTAL ORDERS</small><strong id="admin-orders">0</strong><span>Orders received</span><div class="stat-icon">▤</div></div><div class="stat-card"><small>AVG. ORDER VALUE</small><strong id="admin-average">₹0</strong><span>Per customer</span><div class="stat-icon">⌁</div></div><div class="stat-card"><small>AVG. RATING</small><strong id="admin-rating">—</strong><span id="admin-feedback-count">No feedback yet</span><div class="stat-icon">☆</div></div></div>
+        <section class="panel-card hotel-settings-panel"><div class="panel-heading"><div><h2>Hotel profile</h2><p>Change the name shown on the customer menu and staff screens.</p></div></div><form id="hotel-name-form" class="hotel-name-form"><div class="hotel-name-field"><label class="field-label" for="hotel-name-input">HOTEL NAME</label><input id="hotel-name-input" class="form-input" type="text" maxlength="80" required value="I.M HOTEL"></div><button id="save-hotel-name" class="button button-primary" type="submit">Save name</button></form><small id="hotel-name-status" class="table-link-help" role="status" aria-live="polite"></small></section>
         <section class="panel-card table-links-panel"><div class="panel-heading"><div><h2>Table QR link</h2><p>Give every table its own link so orders show the right table number.</p></div></div><div class="table-link-controls"><label class="sr-only" for="qr-table-number">Table number</label><input id="qr-table-number" class="form-input" type="text" inputmode="numeric" maxlength="12" value="01" placeholder="Table number"><input id="qr-table-url" class="form-input" type="text" readonly aria-label="Table menu URL"><button id="copy-qr-table-url" class="button button-outline">Copy link</button></div><small class="table-link-help">Copy this link and use it to create the QR code for that table.</small></section>
         <section class="panel-card menu-manager"><div class="panel-heading"><div><h2>Menu management</h2><p>Add a dish and it will appear on the customer menu.</p></div><span id="menu-dish-count" class="soft-label">0 dishes</span></div><div id="menu-manager-list" class="menu-manager-list"></div></section>
         <div class="admin-columns"><section class="panel-card"><div class="panel-heading"><div><h2>Popular dishes</h2><p>Your guest favourites</p></div><span class="soft-label">ALL TIME</span></div><div id="popular-dishes" class="popular-list"></div></section><section class="panel-card"><div class="panel-heading"><div><h2>Guest feedback</h2><p>Recent customer notes</p></div><button id="all-feedback" class="text-button">View all →</button></div><div id="feedback-list" class="feedback-list"></div></section></div>
@@ -97,7 +99,7 @@
 
   <div id="feedback-modal" class="modal-backdrop" hidden>
     <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="feedback-title"><button class="modal-close" data-close-modal aria-label="Close">×</button><p class="eyebrow">A NOTE FOR OUR TEAM</p><h2 id="feedback-title">How was your experience?</h2><p class="modal-copy">We read every note. Tell us what you loved or what we can do better.</p>
-      <form id="feedback-form"><div id="rating-stars" class="rating-stars" aria-label="Rating"></div><label class="field-label" for="feedback-message">YOUR FEEDBACK</label><textarea id="feedback-message" rows="3" placeholder="The food was..." required></textarea><label class="field-label" for="feedback-phone">MOBILE NUMBER <span>(optional)</span></label><input id="feedback-phone" type="tel" inputmode="tel" maxlength="24" placeholder="+91 98765 43210"><label class="consent-row"><input id="offer-consent" type="checkbox"><span>I'd like to receive occasional offers and updates from I.M HOTEL. I can opt out anytime.</span></label><button class="button button-primary checkout-button" type="submit">Send feedback <span>→</span></button></form>
+      <form id="feedback-form"><div id="rating-stars" class="rating-stars" aria-label="Rating"></div><label class="field-label" for="feedback-message">YOUR FEEDBACK</label><textarea id="feedback-message" rows="3" placeholder="The food was..." required></textarea><label class="field-label" for="feedback-phone">MOBILE NUMBER <span>(optional)</span></label><input id="feedback-phone" type="tel" inputmode="tel" maxlength="24" placeholder="+91 98765 43210"><label class="consent-row"><input id="offer-consent" type="checkbox"><span>I'd like to receive occasional offers and updates from <span data-hotel-name>I.M HOTEL</span>. I can opt out anytime.</span></label><button class="button button-primary checkout-button" type="submit">Send feedback <span>→</span></button></form>
     </section>
   </div>
   <div id="dish-modal" class="modal-backdrop" hidden>
@@ -106,7 +108,7 @@
     </section>
   </div>
   <div id="staff-login-modal" class="modal-backdrop" hidden>
-    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="staff-login-title"><button class="modal-close" data-close-modal aria-label="Close">×</button><p class="eyebrow">STAFF ACCESS</p><h2 id="staff-login-title">Sign in to I.M HOTEL</h2><p class="modal-copy">Kitchen, cash counter and owner screens require your staff account.</p><form id="staff-login-form"><label class="field-label" for="staff-email">EMAIL</label><input id="staff-email" class="form-input" type="email" autocomplete="username" required><label class="field-label" for="staff-password">PASSWORD</label><input id="staff-password" class="form-input" type="password" autocomplete="current-password" required><p id="staff-login-error" class="auth-error" aria-live="polite"></p><button class="button button-primary checkout-button" type="submit">Sign in <span>→</span></button></form></section>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="staff-login-title"><button class="modal-close" data-close-modal aria-label="Close">×</button><p class="eyebrow">STAFF ACCESS</p><h2 id="staff-login-title">Sign in to <span data-hotel-name>I.M HOTEL</span></h2><p class="modal-copy">Kitchen, cash counter and owner screens require your staff account.</p><form id="staff-login-form"><label class="field-label" for="staff-email">EMAIL</label><input id="staff-email" class="form-input" type="email" autocomplete="username" required><label class="field-label" for="staff-password">PASSWORD</label><input id="staff-password" class="form-input" type="password" autocomplete="current-password" required><p id="staff-login-error" class="auth-error" aria-live="polite"></p><button class="button button-primary checkout-button" type="submit">Sign in <span>→</span></button></form></section>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -8,6 +8,8 @@ The app is configured for the Supabase project and publishable key supplied by t
 2. Open **SQL Editor**, create a new query, paste all of `supabase-setup.sql`, and run it.
 3. Check that the seeded menu appears in **Table Editor → menu_items**. The script also enables row-level security, creates the order/feedback RPCs and photo bucket, and adds the live tables to Supabase Realtime.
 
+When updating an existing project, run the updated `supabase-setup.sql` again to create the hotel settings row, its owner-only update policy, and the secure order-status tracking function. The script preserves existing menu, order, and feedback records.
+
 Do not expose orders, staff records, or guest feedback publicly. Keep the RLS policies from the setup script enabled.
 
 ## 2. Create staff accounts
@@ -39,6 +41,8 @@ https://YOUR-SITE.example/?view=customer&table=02
 ```
 
 Print and attach each QR only to its matching table. The order stores that table number; kitchen and cash-counter screens display it with the order.
+
+After an order is placed, its customer can see status updates on the ordering page while it remains open. Kitchen status changes appear in the page automatically. This is in-app tracking only; it does not send SMS, WhatsApp, or notifications after the page is closed.
 
 ## Before opening to customers
 

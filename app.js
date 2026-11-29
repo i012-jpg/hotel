@@ -11,7 +11,10 @@ const DEFAULT_MENU = [
   {id:"lassi",name:"Mango Lassi",description:"Chilled creamy yogurt blended with ripe mango.",price:119,category:"Drinks",emoji:"🥭",color:"#f4e8cc",veg:true}
 ];
 const STORAGE_KEY = "mehfil-hotel-app-v1";
+const ORDER_TRACKING_STORAGE_KEY = "hotel-order-tracking-v1";
+const DEFAULT_HOTEL_NAME = "I.M HOTEL";
 let state = loadState();
+let hotelName = state.hotelName;
 let MENU = [...DEFAULT_MENU.filter(item=>!state.removedDishIds.includes(item.id)), ...state.addedDishes];
 let cart = {};
 let selectedCategory = "All";
@@ -26,16 +29,22 @@ let staffRole = null;
 let staffUser = null;
 let pendingView = null;
 let realtimeChannel = null;
+let customerTrackedOrder = null;
+let customerTrackingToken = null;
+let customerTrackingTimer = null;
+let customerTrackingRequestActive = false;
+let customerTrackingError = "";
 
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     const addedDishes=Array.isArray(saved.addedDishes)?saved.addedDishes.filter(dish=>dish&&typeof dish.id==="string"&&typeof dish.name==="string"&&typeof dish.category==="string"&&Number.isFinite(dish.price)&&dish.price>0&&(!dish.photo||(typeof dish.photo==="string"&&dish.photo.length<=1400000&&/^data:image\/(?:jpeg|png|webp);base64,/.test(dish.photo)))):[];
     const removedDishIds=Array.isArray(saved.removedDishIds)?saved.removedDishIds.filter(id=>typeof id==="string"):[];
-    return {orders:Array.isArray(saved.orders)?saved.orders:[],feedback:Array.isArray(saved.feedback)?saved.feedback:[],addedDishes,removedDishIds};
+    const savedHotelName=typeof saved.hotelName==="string"?saved.hotelName.trim():"";
+    return {orders:Array.isArray(saved.orders)?saved.orders:[],feedback:Array.isArray(saved.feedback)?saved.feedback:[],addedDishes,removedDishIds,hotelName:savedHotelName.length>0&&savedHotelName.length<=80?savedHotelName:DEFAULT_HOTEL_NAME};
   } catch (error) {
     console.error("Could not read saved restaurant data.", error);
-    return {orders:[],feedback:[],addedDishes:[],removedDishIds:[]};
+    return {orders:[],feedback:[],addedDishes:[],removedDishIds:[],hotelName:DEFAULT_HOTEL_NAME};
   }
 }
 function saveState() {
@@ -67,7 +76,99 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=>toast.classList.remove("show"),2600);
 }
+function renderHotelBrand() {
+  document.title=`${hotelName} — Table Ordering`;
+  document.querySelectorAll("[data-hotel-name]").forEach(element=>{element.textContent=hotelName;});
+  const initials=hotelName.replace(/[^a-z0-9]/gi,"").slice(0,2).toUpperCase()||"HT";
+  document.querySelectorAll("[data-hotel-initials]").forEach(element=>{element.textContent=initials;});
+  document.querySelector(".brand").setAttribute("aria-label",`${hotelName} home`);
+  const input=document.getElementById("hotel-name-input");
+  if(input&&document.activeElement!==input)input.value=hotelName;
+}
+function customerOrderStatusMessage(status) {
+  return ({
+    new:"Your order has been received. The kitchen will start shortly.",
+    preparing:"Your order is being prepared.",
+    ready:"Your order is ready to be served.",
+    served:"Your order has been served."
+  })[status]||"Your order status is unavailable.";
+}
+function renderCustomerOrderStatus() {
+  const panel=document.getElementById("customer-order-status");
+  if(!customerTrackedOrder){
+    if(customerTrackingToken){
+      panel.innerHTML=`<p>${customerTrackingError||"Checking your latest order status..."}</p>`;
+      panel.hidden=false;
+    }else{
+      panel.hidden=true;
+      panel.textContent="";
+    }
+    return;
+  }
+  const statusLabels={new:"Received",preparing:"Preparing",ready:"Ready",served:"Served"};
+  const status=statusLabels[customerTrackedOrder.status]?customerTrackedOrder.status:"unknown";
+  const label=statusLabels[customerTrackedOrder.status]||"Status unavailable";
+  const table=customerTrackedOrder.table==null||customerTrackedOrder.table===""?"—":escapeHtml(customerTrackedOrder.table);
+  panel.innerHTML=`<div class="customer-order-status-head"><strong>Order ${escapeHtml(customerTrackedOrder.number)}</strong><span class="customer-order-status-badge ${status}">${label}</span></div><p>${customerOrderStatusMessage(customerTrackedOrder.status)}</p><small>Table ${table}</small>${customerTrackingError?`<small class="customer-order-status-error">${customerTrackingError}</small>`:""}`;
+  panel.hidden=false;
+}
+function loadCustomerTrackingToken() {
+  try{
+    const token=sessionStorage.getItem(ORDER_TRACKING_STORAGE_KEY);
+    if(!token)return null;
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)){
+      console.warn("Ignoring an invalid saved order tracking token.");
+      sessionStorage.removeItem(ORDER_TRACKING_STORAGE_KEY);
+      return null;
+    }
+    return token;
+  }catch(error){
+    console.error("Could not read the saved order tracking token.",error);
+    return null;
+  }
+}
+function saveCustomerTrackingToken(token) {
+  customerTrackingToken=token;
+  try{
+    sessionStorage.setItem(ORDER_TRACKING_STORAGE_KEY,token);
+    customerTrackingError="";
+  }catch(error){
+    console.error("Could not save the order tracking token.",error);
+    customerTrackingError="Live status will be available only while this page stays open.";
+  }
+}
+async function refreshCustomerOrderStatus() {
+  if(!customerTrackingToken||!backendReady||staffRole||customerTrackingRequestActive)return;
+  const trackingToken=customerTrackingToken;
+  customerTrackingRequestActive=true;
+  try{
+    const order=await backend.getOrderStatus(trackingToken);
+    if(trackingToken!==customerTrackingToken)return;
+    const previousStatus=customerTrackedOrder&&customerTrackedOrder.status;
+    customerTrackedOrder={...customerTrackedOrder,...order};
+    customerTrackingError="";
+    renderCustomerOrderStatus();
+    if(previousStatus&&previousStatus!==order.status)showToast(customerOrderStatusMessage(order.status));
+    if(order.status==="served"&&customerTrackingTimer){
+      clearInterval(customerTrackingTimer);
+      customerTrackingTimer=null;
+    }
+  }catch(error){
+    console.error("Could not refresh customer order status.",error);
+    customerTrackingError="Live status could not be refreshed. Check your connection.";
+    renderCustomerOrderStatus();
+  }finally{
+    customerTrackingRequestActive=false;
+  }
+}
+function startCustomerOrderTracking() {
+  if(!customerTrackingToken||!backendReady||staffRole)return;
+  if(customerTrackingTimer)clearInterval(customerTrackingTimer);
+  refreshCustomerOrderStatus();
+  customerTrackingTimer=setInterval(()=>{if(!document.hidden)refreshCustomerOrderStatus();},5000);
+}
 function init() {
+  renderHotelBrand();
   document.getElementById("table-label").textContent = "Table " + tableDisplay();
   document.getElementById("cart-table-label").textContent = tableDisplay();
   const now = new Date();
@@ -109,6 +210,8 @@ function setStaffProfile() {
 }
 async function refreshBackendData() {
   const menu=await backend.loadMenu();
+  hotelName=await backend.loadHotelName();
+  renderHotelBrand();
   MENU=menu;
   const currentIds=new Set(menu.map(item=>item.id));
   state.addedDishes=menu.filter(item=>!DEFAULT_MENU.some(defaultDish=>defaultDish.id===item.id));
@@ -139,6 +242,10 @@ async function connectBackend(requestedView) {
     }
     await refreshBackendData();
     backendReady=true;
+    if(!staffRole){
+      customerTrackingToken=loadCustomerTrackingToken();
+      if(customerTrackingToken)startCustomerOrderTracking();
+    }
     document.getElementById("backend-status").hidden=true;
     renderCart();
     setStaffProfile();
@@ -234,6 +341,7 @@ function renderCart() {
   }).join("") : `<div class="empty-cart"><span>🛍️</span><b>Your cart is waiting</b><small>Add something delicious from the menu.</small></div>`;
 }
 function renderAllViews() {
+  renderCustomerOrderStatus();
   renderKitchen();
   renderCounter();
   renderAdmin();
@@ -251,7 +359,8 @@ function renderKitchen() {
   container.innerHTML=active.length ? active.slice().reverse().map(order=>{
     const next=order.status==="new"?"preparing":order.status==="preparing"?"ready":"served";
     const action=order.status==="new"?"Start preparing":order.status==="preparing"?"Mark ready":"Mark served";
-    return `<article class="order-card"><div class="order-card-head"><div><span class="order-number">${escapeHtml(order.number)}</span><span class="order-time">${new Date(order.createdAt).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}</span></div><span class="status-badge ${order.status}">${orderStatusLabel(order.status)}</span></div><div class="order-meta"><span>TABLE <b>${escapeHtml(order.table)}</b></span><span>${order.items.reduce((sum,item)=>sum+item.qty,0)} items · ${escapeHtml(order.payment)}</span></div><div class="order-item-list">${order.items.map(item=>`<div class="order-item-line"><span>${item.qty} × ${escapeHtml(item.name)}</span><span>${formatMoney(item.price*item.qty)}</span></div>`).join("")}</div><div class="order-card-foot"><strong>${formatMoney(order.total)}</strong><button class="button button-small ${next==="served"?"button-outline":"button-success"}" data-status="${order.id}" data-next="${next}">${action} <span>→</span></button></div></article>`;
+    const tableNumber=order.table==null||order.table===""?"—":escapeHtml(order.table);
+    return `<article class="order-card"><div class="order-card-head"><div class="order-card-title"><span class="order-table-badge"><small>TABLE</small><strong>${tableNumber}</strong></span><div><span class="order-number">${escapeHtml(order.number)}</span><span class="order-time">${new Date(order.createdAt).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}</span></div></div><span class="status-badge ${order.status}">${orderStatusLabel(order.status)}</span></div><div class="order-meta"><span>${order.items.reduce((sum,item)=>sum+item.qty,0)} items · ${escapeHtml(order.payment)}</span></div><div class="order-item-list">${order.items.map(item=>`<div class="order-item-line"><span>${item.qty} × ${escapeHtml(item.name)}</span><span>${formatMoney(item.price*item.qty)}</span></div>`).join("")}</div><div class="order-card-foot"><strong>${formatMoney(order.total)}</strong><button class="button button-small ${next==="served"?"button-outline":"button-success"}" data-status="${order.id}" data-next="${next}">${action} <span>→</span></button></div></article>`;
   }).join(""):`<div class="empty-state">No active orders. New orders will appear here.</div>`;
 }
 function orderRow(order,includeAction) {
@@ -291,6 +400,42 @@ function renderAdmin() {
   document.getElementById("admin-recent-orders").innerHTML=recent.map(order=>orderRow(order,false)).join("");
   document.getElementById("admin-empty").classList.toggle("hidden",recent.length>0);
 }
+async function saveHotelName(event) {
+  event.preventDefault();
+  const input=document.getElementById("hotel-name-input");
+  const status=document.getElementById("hotel-name-status");
+  const button=document.getElementById("save-hotel-name");
+  const name=input.value.trim();
+  if(!name||name.length>80){
+    status.textContent="Enter a hotel name between 1 and 80 characters.";
+    return;
+  }
+  button.disabled=true;
+  status.textContent="";
+  try{
+    if(backend&&backend.enabled){
+      if(!backendReady||staffRole!=="owner")throw new Error("Sign in as the owner to change the hotel name.");
+      hotelName=await backend.updateHotelName(name);
+    }else{
+      const previousName=state.hotelName;
+      state.hotelName=name;
+      if(!saveState()){
+        state.hotelName=previousName;
+        throw new Error("Could not save the hotel name. Please check browser storage.");
+      }
+      hotelName=name;
+    }
+    renderHotelBrand();
+    input.value=hotelName;
+    status.textContent="Hotel name saved.";
+    showToast("Hotel name updated.");
+  }catch(error){
+    console.error("Could not update the hotel name.",error);
+    status.textContent=error.message||"Could not update the hotel name.";
+  }finally{
+    button.disabled=false;
+  }
+}
 function changeView(view,updateHistory=true) {
   if(view==="owner")view="admin";
   if(backend&&backend.enabled&&view!=="customer"&&!canAccessView(view)){
@@ -327,6 +472,14 @@ async function placeOrder() {
     try{
       const order=await backend.placeOrder(tableDisplay(),items,selectedPayment);
       state.orders.unshift(order);
+      customerTrackedOrder=order;
+      if(order.trackingToken){
+        saveCustomerTrackingToken(order.trackingToken);
+        startCustomerOrderTracking();
+      }else{
+        console.error("The order was placed without a tracking token.");
+        customerTrackingError="Live order tracking is unavailable. Please ask hotel staff for an update.";
+      }
       cart={};
       renderCart();
       renderAllViews();
@@ -340,6 +493,7 @@ async function placeOrder() {
   const subtotal=items.reduce((sum,item)=>sum+item.price*item.qty,0);
   const order={id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,number:`MH-${String(state.orders.length+1).padStart(3,"0")}`,table:tableDisplay(),items,subtotal,tax:Math.round(subtotal*.05),total:subtotal+Math.round(subtotal*.05),payment:selectedPayment,paid:false,status:"new",createdAt:new Date().toISOString()};
   state.orders.push(order);
+  customerTrackedOrder=order;
   saveState();
   cart={};
   renderCart();
@@ -409,7 +563,7 @@ async function addDish(event) {
     catch(error) { console.error("Could not process dish photo.",error); showToast("Could not read this photo. Try another image."); return; }
     if(photo.length>1400000){showToast("This photo is too large after compression. Choose a smaller image.");return;}
   }
-  let dish={id:`dish-${Date.now()}`,name,description:description||"Freshly prepared at I.M HOTEL.",price,category,emoji:document.getElementById("dish-emoji").value.trim()||"🍽️",photo,color:"#e8ecdf",veg:document.getElementById("dish-veg").checked};
+  let dish={id:`dish-${Date.now()}`,name,description:description||`Freshly prepared at ${hotelName}.`,price,category,emoji:document.getElementById("dish-emoji").value.trim()||"🍽️",photo,color:"#e8ecdf",veg:document.getElementById("dish-veg").checked};
   if(backend&&backend.enabled){
     if(!backendReady||staffRole!=="owner"||!staffUser){showToast("Sign in as the owner to update the menu.");return;}
     try{
@@ -541,6 +695,7 @@ function bindEvents() {
     document.getElementById("dish-photo-preview").hidden=false;
   });
   document.getElementById("dish-form").addEventListener("submit",addDish);
+  document.getElementById("hotel-name-form").addEventListener("submit",saveHotelName);
   document.getElementById("staff-auth-button").addEventListener("click",()=>staffRole?signOutStaff():document.getElementById("staff-login-modal").hidden=false);
   document.getElementById("staff-login-form").addEventListener("submit",loginStaff);
   document.getElementById("rating-stars").addEventListener("click",event=>{const button=event.target.closest("[data-rating]");if(!button)return;selectedRating=Number(button.dataset.rating);updateRating();});
@@ -553,6 +708,6 @@ function bindEvents() {
   document.getElementById("all-feedback").addEventListener("click",()=>showToast(state.feedback.length?`${state.feedback.length} feedback entries are saved in the owner dashboard.`:"No feedback received yet."));
   document.querySelectorAll("[data-open-view]").forEach(button=>button.addEventListener("click",()=>changeView(button.dataset.openView)));
   window.addEventListener("popstate",()=>changeView(viewFromUrl(),false));
-  window.addEventListener("storage",event=>{if((!backend||!backend.enabled)&&event.key===STORAGE_KEY){state=loadState();MENU=[...DEFAULT_MENU.filter(item=>!state.removedDishIds.includes(item.id)),...state.addedDishes];Object.keys(cart).forEach(id=>{if(!MENU.some(item=>item.id===id))delete cart[id];});if(!MENU.some(item=>item.category===selectedCategory))selectedCategory="All";renderCategories();renderMenu();renderCart();renderAllViews();}});
+  window.addEventListener("storage",event=>{if((!backend||!backend.enabled)&&event.key===STORAGE_KEY){state=loadState();hotelName=state.hotelName;MENU=[...DEFAULT_MENU.filter(item=>!state.removedDishIds.includes(item.id)),...state.addedDishes];Object.keys(cart).forEach(id=>{if(!MENU.some(item=>item.id===id))delete cart[id];});if(!MENU.some(item=>item.category===selectedCategory))selectedCategory="All";renderHotelBrand();renderCategories();renderMenu();renderCart();renderAllViews();}});
 }
 init();

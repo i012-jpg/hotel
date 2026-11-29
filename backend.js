@@ -16,7 +16,7 @@
     return {id:row.id,name:row.name,description:row.description,price:row.price,category:row.category,emoji:row.emoji,color:"#e8ecdf",veg:row.is_vegetarian,photo,photoPath:row.photo_path||""};
   }
   function toOrder(row) {
-    return {id:row.id,number:row.order_number,table:row.table_number,items:row.items,subtotal:row.subtotal,tax:row.tax,total:row.total,payment:row.payment_method,paid:row.payment_received,status:row.status,createdAt:row.created_at};
+    return {id:row.id,trackingToken:row.tracking_token,number:row.order_number,table:row.table_number,items:row.items,subtotal:row.subtotal,tax:row.tax,total:row.total,payment:row.payment_method,paid:row.payment_received,status:row.status,createdAt:row.created_at};
   }
   function toFeedback(row) {
     return {id:row.id,rating:row.rating,message:row.message,phone:row.phone||"",optIn:row.opted_in,createdAt:row.created_at};
@@ -57,10 +57,27 @@
       if(error)throw error;
       return data.map(toFeedback);
     },
+    async loadHotelName() {
+      const {data,error}=await client.from("hotel_settings").select("name").eq("id","main").single();
+      if(error)throw error;
+      return data.name;
+    },
+    async updateHotelName(name) {
+      const {data,error}=await client.from("hotel_settings").update({name}).eq("id","main").select("name").single();
+      if(error)throw error;
+      return data.name;
+    },
     async placeOrder(table,items,payment) {
       const {data,error}=await client.rpc("place_order",{p_table_number:table,p_items:items.map(item=>({id:item.id,qty:item.qty})),p_payment_method:payment});
       if(error)throw error;
       return toOrder(data);
+    },
+    async getOrderStatus(trackingToken) {
+      const {data,error}=await client.rpc("get_order_status",{p_tracking_token:trackingToken});
+      if(error)throw error;
+      const row=Array.isArray(data)?data[0]:data;
+      if(!row)throw new Error("Order status could not be found.");
+      return {number:row.order_number,table:row.table_number,status:row.status};
     },
     async updateOrderStatus(id,status) {
       const {data,error}=await client.rpc("update_order_status",{p_order_id:id,p_status:status});
@@ -110,7 +127,8 @@
     },
     subscribe(onChange,includeStaffData) {
       let channel=client.channel("hotel-live-updates")
-        .on("postgres_changes",{event:"*",schema:"public",table:"menu_items"},onChange);
+        .on("postgres_changes",{event:"*",schema:"public",table:"menu_items"},onChange)
+        .on("postgres_changes",{event:"*",schema:"public",table:"hotel_settings"},onChange);
       if(includeStaffData){
         channel=channel
           .on("postgres_changes",{event:"*",schema:"public",table:"orders"},onChange)

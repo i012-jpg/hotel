@@ -23,6 +23,7 @@ create table if not exists public.menu_items (
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   order_number text not null unique default ('MH-' || lpad(nextval('public.order_number_seq')::text, 3, '0')),
+  tracking_token uuid not null unique default gen_random_uuid(),
   table_number text not null check (table_number ~ '^[A-Za-z0-9-]{1,12}$'),
   items jsonb not null check (jsonb_typeof(items) = 'array'),
   subtotal integer not null check (subtotal > 0),
@@ -34,6 +35,11 @@ create table if not exists public.orders (
   created_at timestamptz not null default now()
 );
 
+alter table public.orders
+  add column if not exists tracking_token uuid not null default gen_random_uuid();
+create unique index if not exists orders_tracking_token_key
+  on public.orders (tracking_token);
+
 create table if not exists public.feedback (
   id uuid primary key default gen_random_uuid(),
   rating integer not null check (rating between 1 and 5),
@@ -43,6 +49,15 @@ create table if not exists public.feedback (
   created_at timestamptz not null default now(),
   check (not opted_in or (phone is not null and char_length(phone) between 7 and 24))
 );
+
+create table if not exists public.hotel_settings (
+  id text primary key default 'main' check (id = 'main'),
+  name text not null check (char_length(btrim(name)) between 1 and 80)
+);
+
+insert into public.hotel_settings (id, name)
+values ('main', 'I.M HOTEL')
+on conflict (id) do nothing;
 
 create or replace function public.has_staff_role(allowed_roles text[])
 returns boolean
@@ -61,6 +76,7 @@ alter table public.staff_members enable row level security;
 alter table public.menu_items enable row level security;
 alter table public.orders enable row level security;
 alter table public.feedback enable row level security;
+alter table public.hotel_settings enable row level security;
 
 drop policy if exists "staff can read own membership" on public.staff_members;
 create policy "staff can read own membership"
@@ -112,11 +128,24 @@ create policy "owners can read feedback"
   on public.feedback for select to authenticated
   using (public.has_staff_role(array['owner']));
 
+drop policy if exists "public can read hotel settings" on public.hotel_settings;
+create policy "public can read hotel settings"
+  on public.hotel_settings for select to anon, authenticated
+  using (id = 'main');
+
+drop policy if exists "owners can update hotel settings" on public.hotel_settings;
+create policy "owners can update hotel settings"
+  on public.hotel_settings for update to authenticated
+  using (public.has_staff_role(array['owner']))
+  with check (public.has_staff_role(array['owner']) and id = 'main');
+
 grant usage on schema public to anon, authenticated;
-revoke all on public.staff_members, public.menu_items, public.orders, public.feedback from anon, authenticated;
+revoke all on public.staff_members, public.menu_items, public.orders, public.feedback, public.hotel_settings from anon, authenticated;
 grant select on public.menu_items to anon, authenticated;
 grant select on public.staff_members, public.orders, public.feedback to authenticated;
+grant select on public.hotel_settings to anon, authenticated;
 grant insert, update, delete on public.menu_items to authenticated;
+grant update on public.hotel_settings to authenticated;
 revoke all on function public.has_staff_role(text[]) from public;
 grant execute on function public.has_staff_role(text[]) to authenticated;
 
@@ -182,6 +211,28 @@ begin
   returning * into new_order;
 
   return new_order;
+end;
+$$;
+
+create or replace function public.get_order_status(p_tracking_token uuid)
+returns table(order_number text, table_number text, status text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_tracking_token is null then
+    raise exception 'Order tracking token is required';
+  end if;
+
+  return query
+  select orders.order_number, orders.table_number, orders.status
+  from public.orders
+  where orders.tracking_token = p_tracking_token;
+
+  if not found then
+    raise exception 'Order status not found';
+  end if;
 end;
 $$;
 
@@ -266,10 +317,12 @@ end;
 $$;
 
 revoke all on function public.place_order(text, jsonb, text) from public;
+revoke all on function public.get_order_status(uuid) from public;
 revoke all on function public.update_order_status(uuid, text) from public;
 revoke all on function public.mark_order_paid(uuid) from public;
 revoke all on function public.submit_feedback(integer, text, text, boolean) from public;
 grant execute on function public.place_order(text, jsonb, text) to anon, authenticated;
+grant execute on function public.get_order_status(uuid) to anon, authenticated;
 grant execute on function public.update_order_status(uuid, text) to authenticated;
 grant execute on function public.mark_order_paid(uuid) to authenticated;
 grant execute on function public.submit_feedback(integer, text, text, boolean) to anon, authenticated;
@@ -335,6 +388,13 @@ end $$;
 do $$
 begin
   alter publication supabase_realtime add table public.feedback;
+exception when duplicate_object then
+  null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.hotel_settings;
 exception when duplicate_object then
   null;
 end $$;
