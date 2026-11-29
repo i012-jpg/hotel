@@ -65,9 +65,13 @@ alter table public.orders
   add column if not exists discount_amount integer not null default 0 check (discount_amount >= 0);
 alter table public.orders
   add column if not exists archived_at timestamptz;
+alter table public.orders drop constraint if exists orders_check;
 alter table public.orders drop constraint if exists orders_total_check;
 alter table public.orders add constraint orders_total_check
   check (discount_amount <= subtotal and total = greatest(0, subtotal - discount_amount + tax));
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('new', 'preparing', 'ready', 'served', 'cancelled'));
 create unique index if not exists orders_tracking_token_key
   on public.orders (tracking_token);
 create index if not exists orders_created_at_idx on public.orders (created_at desc);
@@ -394,6 +398,88 @@ begin
 end;
 $$;
 
+create or replace function public.get_customer_order_history(p_tracking_tokens uuid[])
+returns setof public.orders
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_tracking_tokens is null or cardinality(p_tracking_tokens) > 20 then
+    raise exception 'Order history request is invalid';
+  end if;
+  if array_position(p_tracking_tokens, null) is not null then
+    raise exception 'Order history contains an invalid tracking token';
+  end if;
+
+  return query
+  select orders.*
+  from public.orders
+  where orders.tracking_token = any(p_tracking_tokens)
+  order by orders.created_at desc
+  limit 20;
+end;
+$$;
+
+create or replace function public.cancel_customer_order(p_tracking_token uuid)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  cancelled_order public.orders;
+begin
+  if p_tracking_token is null then
+    raise exception 'Order tracking token is required';
+  end if;
+
+  update public.orders
+  set status = 'cancelled'
+  where tracking_token = p_tracking_token
+    and status = 'new'
+  returning * into cancelled_order;
+
+  if cancelled_order.id is null then
+    if exists (select 1 from public.orders where tracking_token = p_tracking_token) then
+      raise exception 'This order can only be cancelled before the kitchen starts preparing it';
+    end if;
+    raise exception 'Order not found';
+  end if;
+  return cancelled_order;
+end;
+$$;
+
+create or replace function public.cancel_kitchen_order(p_order_id uuid)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  cancelled_order public.orders;
+begin
+  if not public.has_staff_role(array['owner', 'kitchen']) then
+    raise exception 'Kitchen staff access required';
+  end if;
+  if p_order_id is null then
+    raise exception 'Order ID is required';
+  end if;
+
+  update public.orders
+  set status = 'cancelled'
+  where id = p_order_id
+    and status in ('new', 'preparing', 'ready')
+    and archived_at is null
+  returning * into cancelled_order;
+
+  if cancelled_order.id is null then
+    raise exception 'Order not found or can no longer be cancelled';
+  end if;
+  return cancelled_order;
+end;
+$$;
+
 create or replace function public.update_order_status(p_order_id uuid, p_status text)
 returns public.orders
 language plpgsql
@@ -443,6 +529,7 @@ begin
   update public.orders
   set payment_received = true
   where id = p_order_id
+    and status <> 'cancelled'
   returning * into updated_order;
   if updated_order.id is null then
     raise exception 'Order not found';
@@ -482,8 +569,8 @@ begin
 
   select jsonb_build_object(
     'revenue', coalesce(sum(total) filter (where payment_received), 0),
-    'order_count', count(*),
-    'average', coalesce(round(avg(total)), 0),
+    'order_count', count(*) filter (where status <> 'cancelled'),
+    'average', coalesce(round(avg(total) filter (where status <> 'cancelled')), 0),
     'popular', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', popular.id,
@@ -498,6 +585,7 @@ begin
           sum((item->>'price')::integer * (item->>'qty')::integer) as revenue
         from public.orders archived_order
         cross join lateral jsonb_array_elements(archived_order.items) as expanded(item)
+        where archived_order.status <> 'cancelled'
         group by item->>'id'
         order by sum((item->>'qty')::integer) desc
         limit 4
@@ -595,10 +683,10 @@ begin
     'period', p_period,
     'start_date', start_date,
     'end_date', local_now::date,
-    'order_count', count(*),
+    'order_count', count(*) filter (where orders.status <> 'cancelled'),
     'paid_order_count', count(*) filter (where orders.payment_received),
     'revenue', coalesce(sum(orders.total) filter (where orders.payment_received), 0),
-    'average_order_value', coalesce(round(avg(orders.total) filter (where orders.payment_received)), 0),
+    'average_order_value', coalesce(round(avg(orders.total) filter (where orders.payment_received and orders.status <> 'cancelled')), 0),
     'cash_revenue', coalesce(sum(orders.total) filter (where orders.payment_received and orders.payment_method = 'Cash'), 0),
     'online_revenue', coalesce(sum(orders.total) filter (where orders.payment_received and orders.payment_method = 'Online'), 0),
     'hourly', (
@@ -610,7 +698,7 @@ begin
         from generate_series(0, 23) as generated(hour)
         left join (
           select extract(hour from timezone('Asia/Kolkata', created_at)) as hour,
-            count(*) as order_count,
+            count(*) filter (where status <> 'cancelled') as order_count,
             coalesce(sum(total) filter (where payment_received), 0) as revenue
           from public.orders
           where created_at >= start_at and created_at < end_at
@@ -627,7 +715,7 @@ begin
         from generate_series(start_date::timestamp, local_now::date::timestamp, interval '1 day') as generated(day)
         left join (
           select timezone('Asia/Kolkata', created_at)::date as day,
-            count(*) as order_count,
+            count(*) filter (where status <> 'cancelled') as order_count,
             coalesce(sum(total) filter (where payment_received), 0) as revenue
           from public.orders
           where created_at >= start_at and created_at < end_at
@@ -680,11 +768,17 @@ $$;
 
 revoke all on function public.place_order(text, jsonb, text, text) from public;
 revoke all on function public.get_order_status(uuid) from public;
+revoke all on function public.get_customer_order_history(uuid[]) from public, anon, authenticated;
+revoke all on function public.cancel_customer_order(uuid) from public, anon, authenticated;
+revoke all on function public.cancel_kitchen_order(uuid) from public, anon, authenticated;
 revoke all on function public.update_order_status(uuid, text) from public;
 revoke all on function public.mark_order_paid(uuid) from public;
 revoke all on function public.submit_feedback(integer, text, text, boolean) from public;
 grant execute on function public.place_order(text, jsonb, text, text) to anon, authenticated;
 grant execute on function public.get_order_status(uuid) to anon, authenticated;
+grant execute on function public.get_customer_order_history(uuid[]) to anon, authenticated;
+grant execute on function public.cancel_customer_order(uuid) to anon, authenticated;
+grant execute on function public.cancel_kitchen_order(uuid) to authenticated;
 grant execute on function public.update_order_status(uuid, text) to authenticated;
 grant execute on function public.mark_order_paid(uuid) to authenticated;
 grant execute on function public.submit_feedback(integer, text, text, boolean) to anon, authenticated;

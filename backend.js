@@ -170,6 +170,21 @@
       if(!row)throw new Error("Order status could not be found.");
       return {number:row.order_number,table:row.table_number,status:row.status};
     },
+    async getCustomerOrderHistory(trackingTokens) {
+      const {data,error}=await client.rpc("get_customer_order_history",{p_tracking_tokens:trackingTokens});
+      if(error)throw error;
+      return (data||[]).map(toOrder);
+    },
+    async cancelCustomerOrder(trackingToken) {
+      const {data,error}=await client.rpc("cancel_customer_order",{p_tracking_token:trackingToken});
+      if(error)throw error;
+      return toOrder(data);
+    },
+    async cancelKitchenOrder(id) {
+      const {data,error}=await client.rpc("cancel_kitchen_order",{p_order_id:id});
+      if(error)throw error;
+      return toOrder(data);
+    },
     async updateOrderStatus(id,status) {
       const {data,error}=await client.rpc("update_order_status",{p_order_id:id,p_status:status});
       if(error)throw error;

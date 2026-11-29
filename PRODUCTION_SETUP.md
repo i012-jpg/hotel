@@ -57,6 +57,8 @@ Print and attach each QR only to its matching table. The order stores that table
 
 After an order is placed, its customer can see status updates on the ordering page while it remains open. Kitchen status changes appear in the page automatically. This is in-app tracking only; it does not send SMS, WhatsApp, or notifications after the page is closed.
 
+The customer menu also keeps the latest 20 order tracking tokens in that browser's local storage and uses them to show order history on the same browser/device; it does not sync across devices, and clearing browser data removes the history. Customers can cancel an order only while its status is **New**. Kitchen staff can cancel orders before they are served. Cancellation does not issue an automatic online-payment refund; hotel staff must handle any applicable refund manually. Run the updated `supabase-setup.sql` before publishing these frontend changes so the history and cancellation RPCs and the `cancelled` status are enabled.
+
 ## Configure ordering and payments
 
 - Sign in as the owner and set opening/closing times and the **Accepting online orders** switch in **Hotel settings**. Equal open/close times mean orders are accepted all day unless the switch is off.
