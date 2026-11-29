@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <title>I.M HOTEL — Table Ordering</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="I.M HOTEL home">
+        <span class="brand-mark">M</span>
+        <span><strong>I.M HOTEL</strong><small>HOTEL & KITCHEN</small></span>
+      </a>
+      <p class="side-label">WORKSPACE</p>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="customer"><span>⌂</span> Customer menu</button>
+        <button class="nav-item" data-view="kitchen" hidden><span>♨</span> Kitchen display <i id="kitchen-count" class="nav-count">0</i></button>
+        <button class="nav-item" data-view="counter" hidden><span>▤</span> Cash counter</button>
+        <button class="nav-item" data-view="admin" hidden><span>▦</span> Owner dashboard</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="open-status"><span class="live-dot"></span><span><b>Restaurant is open</b><small>Today · 9:00 AM – 11:00 PM</small></span></div>
+        <div class="profile"><div class="avatar">IM</div><span><b>I.M HOTEL</b><small id="staff-role-label">Staff access</small></span><button id="staff-auth-button" class="staff-auth-button">Login</button></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">I</span><strong>I.M HOTEL</strong></div>
+        <div class="breadcrumbs">I.M HOTEL <span>/</span> <b id="page-crumb">Customer menu</b></div>
+        <div class="top-actions"><span class="today-label" id="today-label"></span><button class="icon-button" aria-label="Notifications">♧<i></i></button><div class="avatar small-avatar">IM</div></div>
+      </header>
+      <div id="backend-status" class="backend-status" hidden>Online ordering is temporarily unavailable. Please contact hotel staff.</div>
+
+      <section id="customer-view" class="view active-view">
+        <div class="welcome-row">
+          <div><p class="eyebrow">WELCOME TO I.M HOTEL</p><h1>Good food, <em>good mood.</em></h1><p class="subheading">Freshly prepared, just the way you like it.</p></div>
+          <div class="table-chip"><span class="table-icon">▦</span><span><small>YOUR TABLE</small><strong id="table-label">Table 04</strong></span><button id="table-link-button" title="Copy this table's menu link">↗</button></div>
+        </div>
+        <div class="hero-banner">
+          <div class="hero-copy"><span class="hero-tag">TODAY'S SPECIAL</span><h2>A little spice,<br>a lot of <em>love.</em></h2><p>Enjoy our chef's special Butter Chicken Thali.</p><button class="button button-light" id="special-button">Order today's special <span>→</span></button></div>
+          <div class="hero-art" aria-hidden="true"><div class="plate"><div class="plate-food">🍛</div><span class="leaf leaf-one">✦</span><span class="leaf leaf-two">✦</span></div><div class="hero-spark spark-one">✳</div><div class="hero-spark spark-two">✦</div></div>
+          <div class="hero-index">01 <span>/ 03</span></div>
+        </div>
+        <div class="menu-heading"><div><p class="eyebrow">MADE WITH LOVE</p><h2>Explore our menu</h2></div><div class="search-wrap"><span>⌕</span><input id="menu-search" type="search" placeholder="Search dishes..." aria-label="Search menu"></div></div>
+        <div id="category-list" class="category-list"></div>
+        <div class="menu-layout">
+          <div id="menu-grid" class="menu-grid"></div>
+          <aside class="cart-panel">
+            <div class="cart-title"><h3>Your order</h3><span id="cart-count" class="count-pill">0</span></div>
+            <p class="cart-subtitle">Table <span id="cart-table-label">04</span> · Dine in</p>
+            <div id="cart-items" class="cart-items"><div class="empty-cart"><span>🛍️</span><b>Your cart is waiting</b><small>Add something delicious from the menu.</small></div></div>
+            <div class="cart-bottom">
+              <div class="bill-line"><span>Subtotal</span><strong id="cart-subtotal">₹0</strong></div>
+              <div class="bill-line muted-line"><span>Taxes & charges</span><span id="cart-tax">₹0</span></div>
+              <div class="bill-line total-line"><span>Total</span><strong id="cart-total">₹0</strong></div>
+              <div class="payment-label">PAYMENT METHOD</div>
+              <div class="payment-options"><button class="payment-option selected" data-payment="Cash"><span>₹</span> Cash</button><button class="payment-option" data-payment="Online"><span>▣</span> UPI / Online</button></div>
+              <button id="place-order" class="button button-primary checkout-button" disabled>Place order <span>→</span></button>
+              <small class="secure-note">Payment is made outside this app. The counter records when it is received.</small>
+            </div>
+          </aside>
+        </div>
+        <section class="feedback-strip"><div class="feedback-icon">♡</div><div><h3>How was your meal?</h3><p>Your feedback helps us serve you better.</p></div><button id="feedback-open" class="button button-outline">Share feedback <span>→</span></button></section>
+      </section>
+
+      <section id="kitchen-view" class="view">
+        <div class="page-heading"><div><p class="eyebrow">LIVE ORDER QUEUE</p><h1>Kitchen display</h1><p class="subheading">Incoming orders, ready for your team.</p></div><span class="live-pill"><i></i> Live</span></div>
+        <div class="stats-row compact-stats"><div class="stat-card"><small>NEW ORDERS</small><strong id="kpi-new">0</strong><span>Needs attention</span></div><div class="stat-card"><small>PREPARING</small><strong id="kpi-preparing">0</strong><span>On the way</span></div><div class="stat-card"><small>READY TO SERVE</small><strong id="kpi-ready">0</strong><span>Waiting at counter</span></div></div>
+        <div class="section-title-row"><h2>Active orders</h2><span id="kitchen-updated" class="soft-label">Updated just now</span></div>
+        <div id="kitchen-orders" class="order-grid"></div>
+      </section>
+
+      <section id="counter-view" class="view">
+        <div class="page-heading"><div><p class="eyebrow">BILLING & COLLECTION</p><h1>Cash counter</h1><p class="subheading">Track order numbers and collect payments.</p></div><span class="date-pill" id="counter-date"></span></div>
+        <div class="stats-row compact-stats"><div class="stat-card"><small>ORDERS TODAY</small><strong id="counter-orders">0</strong><span>All payment types</span></div><div class="stat-card"><small>CASH COLLECTED</small><strong id="counter-cash">₹0</strong><span>Cash payments</span></div><div class="stat-card"><small>ONLINE PAYMENTS</small><strong id="counter-online">₹0</strong><span>Marked online</span></div></div>
+        <div class="section-title-row"><h2>Order register</h2><div class="filter-pills"><button class="filter-pill active" data-filter="all">All</button><button class="filter-pill" data-filter="unpaid">Unpaid</button><button class="filter-pill" data-filter="paid">Paid</button></div></div>
+        <div class="table-wrap"><table class="orders-table"><thead><tr><th>ORDER NO.</th><th>TIME</th><th>TABLE</th><th>ITEMS</th><th>PAYMENT</th><th>TOTAL</th><th>STATUS</th><th></th></tr></thead><tbody id="counter-rows"></tbody></table><div id="counter-empty" class="table-empty">No orders yet. New customer orders will show here.</div></div>
+      </section>
+
+      <section id="admin-view" class="view">
+        <div class="page-heading"><div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Owner dashboard</h1><p class="subheading">Welcome back to I.M HOTEL.</p></div><div class="admin-actions"><button id="add-dish-button" class="button button-primary">＋ Add new dish</button><button id="export-orders" class="button button-outline">↓ Export orders</button></div></div>
+        <div class="stats-row"><div class="stat-card featured-stat"><small>TOTAL REVENUE</small><strong id="admin-revenue">₹0</strong><span class="positive">↑ From today's orders</span><div class="stat-icon">₹</div></div><div class="stat-card"><small>TOTAL ORDERS</small><strong id="admin-orders">0</strong><span>Orders received</span><div class="stat-icon">▤</div></div><div class="stat-card"><small>AVG. ORDER VALUE</small><strong id="admin-average">₹0</strong><span>Per customer</span><div class="stat-icon">⌁</div></div><div class="stat-card"><small>AVG. RATING</small><strong id="admin-rating">—</strong><span id="admin-feedback-count">No feedback yet</span><div class="stat-icon">☆</div></div></div>
+        <section class="panel-card table-links-panel"><div class="panel-heading"><div><h2>Table QR link</h2><p>Give every table its own link so orders show the right table number.</p></div></div><div class="table-link-controls"><label class="sr-only" for="qr-table-number">Table number</label><input id="qr-table-number" class="form-input" type="text" inputmode="numeric" maxlength="12" value="01" placeholder="Table number"><input id="qr-table-url" class="form-input" type="text" readonly aria-label="Table menu URL"><button id="copy-qr-table-url" class="button button-outline">Copy link</button></div><small class="table-link-help">Copy this link and use it to create the QR code for that table.</small></section>
+        <section class="panel-card menu-manager"><div class="panel-heading"><div><h2>Menu management</h2><p>Add a dish and it will appear on the customer menu.</p></div><span id="menu-dish-count" class="soft-label">0 dishes</span></div><div id="menu-manager-list" class="menu-manager-list"></div></section>
+        <div class="admin-columns"><section class="panel-card"><div class="panel-heading"><div><h2>Popular dishes</h2><p>Your guest favourites</p></div><span class="soft-label">ALL TIME</span></div><div id="popular-dishes" class="popular-list"></div></section><section class="panel-card"><div class="panel-heading"><div><h2>Guest feedback</h2><p>Recent customer notes</p></div><button id="all-feedback" class="text-button">View all →</button></div><div id="feedback-list" class="feedback-list"></div></section></div>
+        <section class="offer-panel"><div class="offer-decoration">✳</div><div><p class="eyebrow">BRING THEM BACK</p><h2>Make every guest feel special.</h2><p>Only guests who opted in to offers will appear in your contact list.</p></div><div class="offer-side"><strong id="offer-subscribers">0</strong><span>opted-in guests</span><button class="button button-dark" id="offer-contacts">View offer contacts <span>→</span></button></div></section>
+        <div class="section-title-row"><h2>Recent orders</h2><button class="text-button" data-open-view="counter">View register →</button></div>
+        <div class="table-wrap"><table class="orders-table"><thead><tr><th>ORDER NO.</th><th>TIME</th><th>TABLE</th><th>ITEMS</th><th>PAYMENT</th><th>TOTAL</th><th>STATUS</th></tr></thead><tbody id="admin-recent-orders"></tbody></table><div id="admin-empty" class="table-empty">Your orders will show up here.</div></div>
+      </section>
+      <footer class="footer-note">Made for good food & good company <span>✦</span></footer>
+    </main>
+  </div>
+
+  <div id="feedback-modal" class="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="feedback-title"><button class="modal-close" data-close-modal aria-label="Close">×</button><p class="eyebrow">A NOTE FOR OUR TEAM</p><h2 id="feedback-title">How was your experience?</h2><p class="modal-copy">We read every note. Tell us what you loved or what we can do better.</p>
+      <form id="feedback-form"><div id="rating-stars" class="rating-stars" aria-label="Rating"></div><label class="field-label" for="feedback-message">YOUR FEEDBACK</label><textarea id="feedback-message" rows="3" placeholder="The food was..." required></textarea><label class="field-label" for="feedback-phone">MOBILE NUMBER <span>(optional)</span></label><input id="feedback-phone" type="tel" inputmode="tel" maxlength="24" placeholder="+91 98765 43210"><label class="consent-row"><input id="offer-consent" type="checkbox"><span>I'd like to receive occasional offers and updates from I.M HOTEL. I can opt out anytime.</span></label><button class="button button-primary checkout-button" type="submit">Send feedback <span>→</span></button></form>
+    </section>
+  </div>
+  <div id="dish-modal" class="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dish-modal-title"><button class="modal-close" data-close-modal aria-label="Close">×</button><p class="eyebrow">UPDATE YOUR MENU</p><h2 id="dish-modal-title">Add a new dish</h2><p class="modal-copy">Your dish will be available to customers as soon as you save it.</p>
+      <form id="dish-form"><label class="field-label" for="dish-name">DISH NAME</label><input id="dish-name" class="form-input" maxlength="70" placeholder="e.g. Veg Biryani" required><label class="field-label" for="dish-description">DESCRIPTION</label><textarea id="dish-description" rows="2" maxlength="160" placeholder="A short description for your customers"></textarea><label class="field-label" for="dish-photo">DISH PHOTO <span>(optional · max 8 MB)</span></label><input id="dish-photo" class="form-input photo-input" type="file" accept="image/jpeg,image/png,image/webp"><div id="dish-photo-preview" class="dish-photo-preview" hidden><img id="dish-photo-preview-image" alt="Selected dish preview"><span id="dish-photo-name"></span></div><div class="dish-form-row"><div><label class="field-label" for="dish-price">PRICE (₹)</label><input id="dish-price" class="form-input" type="number" min="1" step="1" placeholder="199" required></div><div><label class="field-label" for="dish-emoji">DISH ICON</label><input id="dish-emoji" class="form-input" maxlength="4" placeholder="🍽️"></div></div><label class="field-label" for="dish-category">CATEGORY</label><input id="dish-category" class="form-input" list="dish-categories" maxlength="40" placeholder="Choose or type a category" required><datalist id="dish-categories"></datalist><label class="consent-row veg-choice"><input id="dish-veg" type="checkbox" checked><span>Vegetarian dish</span></label><button class="button button-primary checkout-button" type="submit">Add to menu <span>→</span></button></form>
+    </section>
+  </div>
+  <div id="staff-login-modal" class="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="staff-login-title"><button class="modal-close" data-close-modal aria-label="Close">×</button><p class="eyebrow">STAFF ACCESS</p><h2 id="staff-login-title">Sign in to I.M HOTEL</h2><p class="modal-copy">Kitchen, cash counter and owner screens require your staff account.</p><form id="staff-login-form"><label class="field-label" for="staff-email">EMAIL</label><input id="staff-email" class="form-input" type="email" autocomplete="username" required><label class="field-label" for="staff-password">PASSWORD</label><input id="staff-password" class="form-input" type="password" autocomplete="current-password" required><p id="staff-login-error" class="auth-error" aria-live="polite"></p><button class="button button-primary checkout-button" type="submit">Sign in <span>→</span></button></form></section>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="backend-config.js"></script>
+  <script src="backend.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
