@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "I.M HOTEL — Table Ordering",
+  "short_name": "I.M HOTEL",
+  "description": "Table ordering, kitchen display and cash counter.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f7f3",
+  "theme_color": "#f6f7f3",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "files/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
